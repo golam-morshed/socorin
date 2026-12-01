@@ -203,6 +203,7 @@ export function Settings() {
         uploadDestination,
         googleClientId,
         googleClientSecret,
+        googleDriveFolder,
       } = settings;
       const saved = await ipc.updateSettings({
         hotkey,
@@ -224,6 +225,7 @@ export function Settings() {
         uploadDestination,
         googleClientId,
         googleClientSecret,
+        googleDriveFolder,
       });
       setSettings(saved);
       setDirty(false);
@@ -608,7 +610,24 @@ export function Settings() {
             </button>
           )}
         </div>
-        <p className="hint">Google Drive uploads use OAuth with PKCE. Socorin stores the refresh token in macOS Keychain. Files are shared as anyone with the link can view, and remain in your Drive until you delete them there.</p>
+        <p className="hint">
+          Google Drive uploads use OAuth with PKCE. Socorin keeps the sign-in in your system's credential store
+          (Keychain on macOS, Credential Manager on Windows, the Secret Service keyring on Linux). Files are shared as
+          anyone with the link can view, and remain in your Drive until you delete them there.
+        </p>
+        <label className="field">
+          <span>Google Drive folder</span>
+          <input
+            value={settings.googleDriveFolder || ""}
+            onChange={(e) => update({ googleDriveFolder: e.target.value })}
+            placeholder="Folder link or ID (optional)"
+            spellCheck={false}
+          />
+        </label>
+        <p className="hint">
+          Leave empty to use a "Socorin" folder that Socorin creates in your Drive on the first upload. To use a folder
+          of your own, paste its link from Google Drive.
+        </p>
         <details style={{ margin: "10px 0", fontSize: "13px" }}>
           <summary style={{ cursor: "pointer", color: "#98989d" }}>Custom Google OAuth Credentials (Optional)</summary>
           <div style={{ marginTop: "10px", display: "flex", flexDirection: "column", gap: "8px" }}>
@@ -627,12 +646,12 @@ export function Settings() {
                 type="password"
                 value={settings.googleClientSecret || ""}
                 onChange={(e) => update({ googleClientSecret: e.target.value })}
-                placeholder="Required only if client is a Web Application"
+                placeholder="GOCSPX-… (required with a custom Client ID)"
                 spellCheck={false}
               />
             </label>
             <p className="hint" style={{ marginTop: "2px" }}>
-              Leave blank to use the default client. If using a custom client created as a "Desktop app" in Google Cloud Console, no secret is needed. If created as a "Web application", provide its client secret here.
+              Leave both blank to use the default client. With your own client from Google Cloud Console (Credentials → your OAuth client), paste its Client ID and its Client secret: Google requires the secret for "Desktop app" clients too.
             </p>
           </div>
         </details>
@@ -711,6 +730,13 @@ export function Settings() {
 
       <section className="card">
         <h2>Updates</h2>
+        {updateInfo?.enabled === false ? (
+          <p className="hint">
+            Socorin {updateInfo.currentVersion}. Updates are turned off in this build of Socorin, so it never
+            replaces itself with a release from socorin.com. Rebuild it from source to get changes.
+          </p>
+        ) : (
+        <>
         <label className="checkbox">
           <input
             type="checkbox"
@@ -745,6 +771,8 @@ export function Settings() {
             {checking ? "Checking…" : "Check now"}
           </button>
         </div>
+        </>
+        )}
       </section>
 
       <footer className="settings-footer">

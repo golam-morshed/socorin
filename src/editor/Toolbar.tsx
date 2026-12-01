@@ -73,8 +73,6 @@ interface Props {
   onSaveAs: () => void;
   /** Upload the PNG to the selected destination; `anchor` positions the result popover. */
   onUpload: (anchor?: Anchor) => void;
-  /** Upload directly to Google Drive (always, regardless of destination setting). */
-  onUploadToDrive?: (anchor?: Anchor) => void;
   onClose: () => void;
   /** Floating variant (in-place editor): no zoom controls, tools toggle off. */
   floating?: boolean;
@@ -185,11 +183,6 @@ export function Toolbar(p: Props) {
       <button type="button" className="tool-btn wide" title={uploadTitle} disabled={p.busy} onClick={(e) => p.onUpload(anchorOf(e.currentTarget))}>
         <CloudUpload size={16} /> {uploadLabel}
       </button>
-      {p.onUploadToDrive && (
-        <button type="button" className="tool-btn wide" title="Upload to Google Drive & copy link" disabled={p.busy} onClick={(e) => p.onUploadToDrive!(anchorOf(e.currentTarget))}>
-          <CloudUpload size={16} /> Drive
-        </button>
-      )}
       <button
         type="button"
         className="tool-btn wide primary"

@@ -333,6 +333,21 @@ describe("Settings window", () => {
     expect(screen.getByText("Link copied").className).toContain("ok");
   });
 
+  it("saves the Google Drive folder but never the folder Socorin made itself", async () => {
+    tauri.handlers.get_settings = () => ({ ...SETTINGS, googleDriveAppFolder: "appFolder123456" });
+    await mountLoaded();
+    vi.useFakeTimers();
+    const field = screen.getByLabelText("Google Drive folder") as HTMLInputElement;
+    expect(field.value).toBe("");
+    expect(screen.getByText(/Leave empty to use a .Socorin. folder/)).toBeTruthy();
+    fireEvent.change(field, { target: { value: "https://drive.google.com/drive/folders/1CTZOgxCOkMxwwvo" } });
+    fireEvent.click(saveButton());
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    const patch = (tauri.calls("update_settings")[0] as { patch: Record<string, unknown> }).patch;
+    expect(patch).toMatchObject({ googleDriveFolder: "https://drive.google.com/drive/folders/1CTZOgxCOkMxwwvo" });
+    expect(patch).not.toHaveProperty("googleDriveAppFolder");
+  });
+
   it("states what socorin.com keeps: 60 days, 15 MB per file", async () => {
     const { container } = await mountLoaded();
     const hint = [...container.querySelectorAll("p.hint")].find((p) => p.textContent?.includes("Upload & copy link"));
@@ -461,5 +476,15 @@ describe("Settings window", () => {
     await flush();
     expect(screen.getByText(/^Socorin \.\s*$/)).toBeTruthy();
     expect(screen.getByText("Check now")).toBeTruthy();
+  });
+
+  it("says updates are off in a build without them, with no way to check or install", async () => {
+    tauri.handlers.update_status = () => ({ ...UPDATE_STATUS, available: "9.9.9", enabled: false });
+    await mountLoaded();
+    await flush();
+    expect(screen.getByText(/Updates are turned off in this build/)).toBeTruthy();
+    expect(screen.queryByText("Check now")).toBeNull();
+    expect(screen.queryByText(/Update to/)).toBeNull();
+    expect(screen.queryByText(/Check for updates automatically/)).toBeNull();
   });
 });

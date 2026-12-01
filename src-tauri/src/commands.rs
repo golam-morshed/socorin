@@ -498,6 +498,7 @@ pub fn update_status<R: Runtime>(app: AppHandle<R>) -> update::Status {
 /// Async, so the request never blocks the main thread.
 #[tauri::command]
 pub async fn check_for_updates<R: Runtime>(app: AppHandle<R>) -> Result<update::Status, String> {
+    update::updates_allowed(update::ENABLED)?;
     update::check(app.clone(), update::version_url()).await?;
     Ok(update::status(&app))
 }

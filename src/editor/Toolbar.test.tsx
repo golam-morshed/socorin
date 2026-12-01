@@ -119,16 +119,6 @@ describe("Toolbar (editor window)", () => {
     expect(button.textContent).toContain("Upload to Google Drive");
     expect(button.getAttribute("title")).toBe("Upload to Google Drive (Ctrl/⌘+Shift+U)");
   });
-
-  it("renders a separate Drive button alongside Upload when onUploadToDrive is provided", () => {
-    const onUploadToDrive = vi.fn();
-    renderToolbar({ onUploadToDrive });
-    const driveButton = screen.getByRole("button", { name: /^Drive$/ });
-    expect(driveButton).toBeTruthy();
-    expect(driveButton.getAttribute("title")).toBe("Upload to Google Drive & copy link");
-    fireEvent.click(driveButton);
-    expect(onUploadToDrive).toHaveBeenCalled();
-  });
 });
 
 describe("Toolbar (floating, in-place)", () => {

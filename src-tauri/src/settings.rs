@@ -99,6 +99,12 @@ pub struct Settings {
     pub google_client_id: String,
     /// Optional custom Google OAuth Client Secret.
     pub google_client_secret: String,
+    /// Google Drive folder chosen in Settings (its id; a pasted folder link
+    /// is reduced to the id). Empty = Socorin's own folder.
+    pub google_drive_folder: String,
+    /// The "Socorin" folder the app created in the connected Drive, used
+    /// when no folder is chosen. Forgotten on connect and disconnect.
+    pub google_drive_app_folder: String,
 }
 
 impl Default for Settings {
@@ -130,6 +136,8 @@ impl Default for Settings {
             upload_destination: UploadDestination::SocorinCloud,
             google_client_id: String::new(),
             google_client_secret: String::new(),
+            google_drive_folder: String::new(),
+            google_drive_app_folder: String::new(),
         }
     }
 }
@@ -228,6 +236,13 @@ pub fn normalise<R: Runtime>(app: &AppHandle<R>, settings: &mut Settings) {
     settings.update_available = settings.update_available.trim().to_string();
     settings.upload_server = sanitise_server(&settings.upload_server);
     settings.install_id = sanitise_install_id(&settings.install_id);
+    sanitise_drive_folder(settings);
+}
+
+/// Keep only valid Drive folder ids (a pasted folder link becomes its id).
+pub fn sanitise_drive_folder(settings: &mut Settings) {
+    settings.google_drive_folder = crate::drive::folder_id_from(&settings.google_drive_folder);
+    settings.google_drive_app_folder = crate::drive::folder_id_from(&settings.google_drive_app_folder);
 }
 
 fn config_file<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
@@ -679,5 +694,17 @@ mod app_tests {
         store(handle, Settings { save_dir: "".into(), ..current(handle) }).unwrap();
         assert_eq!(save_dir(handle), default_save_dir(handle));
         assert_eq!(default_save_dir(handle), private_home().join("Pictures").join("Screenshots"));
+    }
+    #[test]
+    fn a_pasted_drive_folder_link_is_kept_as_its_id() {
+        let mut s = Settings {
+            google_drive_folder: " https://drive.google.com/drive/folders/1CTZOgxCOkMxwwvo-Jqb5TEh3NxTl8IJi ".into(),
+            ..Settings::default()
+        };
+        sanitise_drive_folder(&mut s);
+        assert_eq!(s.google_drive_folder, "1CTZOgxCOkMxwwvo-Jqb5TEh3NxTl8IJi");
+        s.google_drive_folder = "not a folder".into();
+        sanitise_drive_folder(&mut s);
+        assert_eq!(s.google_drive_folder, "");
     }
 }

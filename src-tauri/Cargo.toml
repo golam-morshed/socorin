@@ -21,6 +21,11 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 # Lets the SOCORIN_DEBUG_* environment variables dump bitmaps and drive
 # captures in a release build (end-to-end tests). Never ship with it on.
 debug-harness = []
+# Automatic update checks and installs against socorin.com/version.json,
+# trusting the upstream maintainer's signing key (tauri.conf.json). Off by
+# default: a build from this source would otherwise be replaced by the
+# upstream release. Turn it on only with your own manifest URL and key.
+updates = []
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

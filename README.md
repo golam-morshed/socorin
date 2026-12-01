@@ -131,6 +131,13 @@ Build the installer for the machine you are on with:
 npm run tauri build
 ```
 
+Automatic updates are **off** in builds from this source: they would replace
+your build with the upstream release from socorin.com, signed with the
+upstream key. Settings says so instead of offering a check. To ship updates
+of your own, point `plugins.updater` in `src-tauri/tauri.conf.json` and
+`VERSION_URL` in `src-tauri/src/update.rs` at your manifest and key, then
+build with `npm run tauri build -- --features updates`.
+
 Cross-building from a Mac (outputs land in `installers/`):
 
 ```bash

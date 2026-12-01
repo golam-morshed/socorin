@@ -127,4 +127,5 @@ export const UPDATE_STATUS: UpdateStatus = {
   checkedAt: 0,
   phase: { phase: "idle" },
   justUpdated: false,
+  enabled: true,
 };

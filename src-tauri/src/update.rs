@@ -29,6 +29,21 @@ use tauri_plugin_updater::UpdaterExt;
 
 use crate::{capture, record, settings, tray, windows};
 
+/// Updates are compiled in only with the `updates` Cargo feature (and for
+/// the unit tests, which exercise the updater itself). Without it the app
+/// never checks or installs, so the upstream release cannot replace a
+/// build made from this source.
+pub const ENABLED: bool = cfg!(any(feature = "updates", test));
+
+/// `Ok` when updates may run; otherwise the message Settings shows.
+pub fn updates_allowed(enabled: bool) -> Result<(), String> {
+    if enabled {
+        Ok(())
+    } else {
+        Err("Updates are turned off in this build of Socorin. Rebuild it from source to get changes.".into())
+    }
+}
+
 /// The manifest the landing page publishes: `{ "version": "1.2.3", … }`,
 /// plus the updater plugin's `platforms` for the installers.
 pub const VERSION_URL: &str = "https://socorin.com/version.json";
@@ -88,6 +103,8 @@ pub struct Status {
     pub checked_at: u64,
     pub phase: Phase,
     pub just_updated: bool,
+    /// This build checks for and installs updates at all (`ENABLED`).
+    pub enabled: bool,
 }
 
 pub fn status<R: Runtime>(app: &AppHandle<R>) -> Status {
@@ -100,6 +117,7 @@ pub fn status<R: Runtime>(app: &AppHandle<R>) -> Status {
         checked_at: settings.update_checked_at,
         phase,
         just_updated: state.just_updated.load(Ordering::SeqCst),
+        enabled: ENABLED,
     }
 }
 
@@ -149,7 +167,7 @@ pub fn on_startup<R: Runtime>(app: &AppHandle<R>) {
     let current = app.package_info().version.clone();
     let mut s = settings::current(app);
     let mut changed = false;
-    if !s.update_available.is_empty() && !is_newer(&s.update_available, &current) {
+    if !s.update_available.is_empty() && (!ENABLED || !is_newer(&s.update_available, &current)) {
         s.update_available.clear();
         changed = true;
     }
@@ -189,6 +207,9 @@ pub fn version_url() -> String {
 
 /// The daily schedule, on its own thread for the life of the app.
 pub fn start<R: Runtime>(app: &AppHandle<R>) {
+    if updates_allowed(ENABLED).is_err() {
+        return;
+    }
     let app = app.clone();
     std::thread::spawn(move || {
         let url = version_url();
@@ -286,6 +307,10 @@ pub(crate) fn ensure_crypto_provider() {
 /// Download and install the announced version through the updater plugin,
 /// then relaunch. The popover shows the progress, or the failure.
 pub fn install<R: Runtime>(app: &AppHandle<R>) {
+    if let Err(e) = updates_allowed(ENABLED) {
+        eprintln!("[update] {e}");
+        return;
+    }
     install_from(app, &version_url());
 }
 
@@ -493,6 +518,15 @@ mod tests {
         assert_eq!(version_url(), if crate::debug::HARNESS { "http://127.0.0.1:9/v.json" } else { VERSION_URL });
         std::env::remove_var("SOCORIN_DEBUG_UPDATE_URL");
         assert_eq!(version_url(), VERSION_URL);
+    }
+
+    #[test]
+    fn builds_without_the_updates_feature_refuse_to_check_or_install() {
+        assert!(updates_allowed(true).is_ok());
+        let off = updates_allowed(false).unwrap_err();
+        assert!(off.contains("turned off"), "{off}");
+        // Unit tests exercise the updater itself, so it is on for them.
+        assert!(ENABLED);
     }
 
     #[test]

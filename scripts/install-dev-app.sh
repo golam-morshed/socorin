@@ -51,11 +51,56 @@ if [ -f "src-tauri/Entitlements.plist" ]; then
   ENTITLEMENTS_FLAG=(--entitlements "src-tauri/Entitlements.plist")
 fi
 
-codesign --force --deep --sign - "${ENTITLEMENTS_FLAG[@]}" "$DEST"
+# Sign with a STABLE identity. Ad-hoc ("-") signing gives every rebuild a new
+# code hash, which makes macOS silently drop the Screen Recording / Microphone
+# grant (the toggle can look ON but the new build is refused). A self-signed
+# local certificate keeps the designated requirement the same across builds.
+IDENTITY="Socorin Dev Local"
+KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
+if ! security find-identity -p codesigning "$KEYCHAIN" 2>/dev/null | grep -q "$IDENTITY"; then
+  echo "Creating local code-signing certificate '$IDENTITY'..."
+  TMP="$(mktemp -d)"
+  cat > "$TMP/cert.cnf" <<CNF
+[req]
+distinguished_name=dn
+x509_extensions=ext
+prompt=no
+[dn]
+CN=$IDENTITY
+[ext]
+keyUsage=critical,digitalSignature
+extendedKeyUsage=critical,codeSigning
+basicConstraints=critical,CA:false
+CNF
+  openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -config "$TMP/cert.cnf" -keyout "$TMP/k.pem" -out "$TMP/c.pem" >/dev/null 2>&1
+  openssl pkcs12 -export -inkey "$TMP/k.pem" -in "$TMP/c.pem" -out "$TMP/c.p12" -passout pass:socorin -legacy >/dev/null 2>&1 \
+    || openssl pkcs12 -export -inkey "$TMP/k.pem" -in "$TMP/c.pem" -out "$TMP/c.p12" -passout pass:socorin >/dev/null 2>&1
+  security import "$TMP/c.p12" -k "$KEYCHAIN" -P socorin -T /usr/bin/codesign >/dev/null
+  # May show one macOS trust prompt (your login password).
+  security add-trusted-cert -p codeSign -k "$KEYCHAIN" "$TMP/c.pem" || true
+  rm -rf "$TMP"
+  # The old grants belong to the ad-hoc builds and never match again; clear
+  # them once so the new identity can be granted cleanly. Later rebuilds keep
+  # the same identity, so their grants survive and are not reset.
+  tccutil reset ScreenCapture com.socorin.dev >/dev/null 2>&1 || true
+  tccutil reset Microphone com.socorin.dev >/dev/null 2>&1 || true
+  echo "Reset old Screen Recording / Microphone entries (one time only)."
+fi
+if security find-identity -p codesigning "$KEYCHAIN" 2>/dev/null | grep -q "$IDENTITY"; then
+  SIGN_ID="$IDENTITY"
+else
+  echo "Warning: no stable signing identity; falling back to ad-hoc (permissions will reset on each build)." >&2
+  SIGN_ID="-"
+fi
+
+codesign --force --deep --sign "$SIGN_ID" "${ENTITLEMENTS_FLAG[@]}" "$DEST"
 
 if [ -x "$LSREGISTER" ]; then
   "$LSREGISTER" -f "$DEST"
 fi
+
+# Remove the build copy so only /Applications/Socorin Dev.app exists.
+rm -rf "$SOURCE_BUNDLE"
 
 echo "Successfully installed single instance to $DEST"
 open "$DEST"

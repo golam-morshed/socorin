@@ -122,6 +122,10 @@ export interface Settings {
   uploadDestination: "socorinCloud" | "googleDrive";
   googleClientId?: string;
   googleClientSecret?: string;
+  /** Drive folder for uploads (an id; a pasted link is reduced to it). "" = Socorin's own folder. */
+  googleDriveFolder?: string;
+  /** The "Socorin" folder the app created in Drive; never written by the pages. */
+  googleDriveAppFolder?: string;
   /** The random id the share server gave this install ("" until the first upload). */
   installId: string;
 }
@@ -207,6 +211,8 @@ export interface UpdateStatus {
   phase: UpdatePhase;
   /** First launch after an update: the popover says so once. */
   justUpdated: boolean;
+  /** This build checks for and installs updates at all (Cargo feature `updates`). */
+  enabled: boolean;
 }
 
 /** Where to get the new version by hand when there is no automatic update. */

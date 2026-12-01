@@ -33,6 +33,8 @@ let settings = {
   uploadDestination: "socorinCloud",
   googleClientId: "",
   googleClientSecret: "",
+  googleDriveFolder: "",
+  googleDriveAppFolder: "",
 };
 
 // `?mock=share&state=failed` shows the popover's failure look.
@@ -68,6 +70,7 @@ function mockUpdateStatus() {
           ? { phase: "failed", error: "There is no automatic update for this platform yet. Get the new version from socorin.com." }
           : { phase: "idle" },
     justUpdated: state === "updated",
+    enabled: true,
   };
 }
 
